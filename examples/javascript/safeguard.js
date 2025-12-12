@@ -3,6 +3,8 @@ import axios from 'axios';
 // Configuration
 const TRYLON_GATEWAY_URL = 'http://localhost:8000';
 
+const OLLAMA_MODEL_ALIAS = 'ollama/llama3:latest';
+
 async function runSafeguardExample() {
   console.log('Running safeguard examples');
 

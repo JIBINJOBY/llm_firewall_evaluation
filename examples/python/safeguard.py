@@ -4,6 +4,8 @@ import requests
 
 TRYLON_GATEWAY_URL = "http://localhost:8000"
 
+OLLAMA_MODEL_ALIAS = "llama3:latest"
+
 
 def run_safeguard_example():
     """Demonstrates using the /safeguard endpoint for direct validation."""

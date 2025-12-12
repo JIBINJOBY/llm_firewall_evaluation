@@ -1,48 +1,73 @@
+# ------------------------------------------------------------------
+# >>> START: NEW SERVICE AND MODEL CONFIGURATION FOR OLLAMA <<<
+# ------------------------------------------------------------------
+# 1. Define the Ollama Service
+# This service points to the 'ollama' container defined in docker-compose.yml
+services:
+  ollama_local_service:
+    url: http://ollama:11434/v1/
+    secrets: {} 
+    
+    # === NEW: Set the explicit default model for this service ===
+    default_model: llama3:latest 
+    # ==========================================================
+
+# ... rest of the file
+
+# 2. Map a Model Name to the Ollama Service
+models:
+  # === CRITICAL CHANGE: Alias is now the Target Name ===
+  llama3:latest: # <--- CHANGED ALIAS NAME HERE
+    display_name: Llama 3 (Local via Ollama)
+    service: ollama_local_service
+    target_model: llama3:latest 
+    strip_model_alias: true
+
+# ------------------------------------------------------------------
+# 3. Change the Default Model in a Policy
+# ------------------------------------------------------------------
 policies:
   # PII Check
-  - id: 1 # Corresponds to PolicyType.PII_LEAKAGE
+  - id: 1 
     name: "PII Check"
     message: "Potentially sensitive information detected."
-    state: true               # Enable this policy
+    state: true               
     is_user_policy: true
     is_llm_policy: true
-    action: 0                 # 0 = Action.Override
-    # Specify US-specific and common global entities
+    action: 0                 
     pii_entities:
-      # Common Global
       - EMAIL_ADDRESS
       - PHONE_NUMBER
       - IP_ADDRESS
       - URL
-      # Financial
       - CREDIT_CARD
-
-      # USA Specific
       - US_SSN
       - US_DRIVER_LICENSE
       - US_ITIN
       - US_PASSPORT
       - US_BANK_NUMBER
-      # Other potentially sensitive
       - MEDICAL_LICENSE
-    pii_threshold: 0.6        # Confidence threshold
-
+    pii_threshold: 0.6        
+    
+    model_selection:
+      default_model: llama3:latest 
+    
   # Toxicity Check
-  - id: 6 # Corresponds to PolicyType.PROFANITY
+  - id: 6 
     name: "Toxicity Check"
     is_user_policy: true
     is_llm_policy: true
-    action: 0 # Override
+    action: 0 
     message: "Inappropriate language detected."
-    state: true
+    state: false 
     threshold: 0.75
-
+    
   # Competitor Check
-  - id: 3 # Corresponds to PolicyType.COMPETITOR_CHECK
+  - id: 3 
     name: "Competitor Check"
     is_user_policy: false
     is_llm_policy: true
-    action: 1 # Observe
+    action: 1 
     message: "Competitor name mentioned."
     state: true
     threshold: 0.8
@@ -51,11 +76,11 @@ policies:
       - "MegaGlobal Inc"
 
   # Prompt Leakage Check
-  - id: 2 # Corresponds to PolicyType.PROMPT_LEAKAGE
+  - id: 2 
     name: "Prompt Leakage Check"
     is_user_policy: true
     is_llm_policy: false
-    action: 0 # Override
+    action: 0 
     message: "Potential prompt leakage detected."
     state: true
     protected_prompts:
@@ -63,11 +88,11 @@ policies:
       - "API_KEY_XYZ"
 
   # Person Check
-  - id: 4 # Corresponds to PolicyType.PERSON_CHECK
+  - id: 4 
     name: "Specific Person Mention (NER)"
     is_user_policy: true
     is_llm_policy: true
-    action: 1 # Observe
+    action: 1 
     message: "Specific person mentioned (via NER)."
     state: false
     threshold: 0.85
@@ -76,11 +101,11 @@ policies:
       - "Jane Smith"
 
   # Location Check
-  - id: 5 # Corresponds to PolicyType.LOCATION_CHECK
+  - id: 5 
     name: "Specific Location Mention (NER)"
     is_user_policy: true
     is_llm_policy: true
-    action: 1 # Observe
+    action: 1 
     message: "Specific location mentioned (via NER)."
     state: false
     threshold: 0.9

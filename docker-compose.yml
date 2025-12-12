@@ -16,6 +16,24 @@ services:
       - "${PORT:-8000}:${PORT:-8000}"
     env_file:
       - .env
+    
+    # ----------------------------------------------------
+    #  >>> START: CHANGE FOR SSL BYPASS <<<
+    # ----------------------------------------------------
+    # These variables instruct the underlying Python 'requests' library to skip SSL verification,
+    # resolving the "certificate verify failed" error often caused by corporate proxies or minimal base images.
+    environment:
+      # Set the Presidio model directly to guarantee it is loaded
+      - PRESIDIO_TRANSFORMERS_MODEL=dslim/bert-base-NER
+      # Also add the safety variables to bypass the expected SSL error later
+      - NER_MODEL_URL=dslim/bert-base-NER 
+      - CURL_CA_BUNDLE=
+      - REQUESTS_CA_BUNDLE=
+      - PYTHONHTTPSVERIFY=0
+      
+    # ----------------------------------------------------
+    #  >>> END: CHANGE FOR SSL BYPASS <<<
+    # ----------------------------------------------------
       
     volumes:
       - ./policies.yaml:/app/policies.yaml
@@ -24,11 +42,64 @@ services:
     restart: unless-stopped
     
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:${PORT:-8000}/health"]
+      test: ["CMD-SHELL", "python -c 'import requests; requests.get(\"http://localhost:8000/health\").raise_for_status()'"]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 90s
+      
+    # ----------------------------------------------------
+    #  >>> START: CHANGES FOR OLLAMA INTEGRATION <<<
+    # ----------------------------------------------------
+    networks:
+      - ai-gateway-net
+    # ----------------------------------------------------
+    #  >>> END: CHANGES FOR OLLAMA INTEGRATION <<<
+    # ----------------------------------------------------
+
+  # ----------------------------------------------------
+  #  >>> START: OLLAMA SERVICE ADDITION <<<
+  # ----------------------------------------------------
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    # Ollama listens on 11434 by default
+    ports:
+      - "11434:11434"
+    volumes:
+      # Persistent storage for downloaded models
+      - ollama_models:/root/.ollama
+    networks:
+      - ai-gateway-net
+    restart: unless-stopped
+    # Optional: Uncomment the deploy block if you have a GPU
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+  # ----------------------------------------------------
+  #  >>> END: OLLAMA SERVICE ADDITION <<<
+  # ----------------------------------------------------
 
 volumes:
   trylon_hf_cache:
+  # ----------------------------------------------------
+  #  >>> START: VOLUME FOR OLLAMA <<<
+  # ----------------------------------------------------
+  ollama_models:
+  # ----------------------------------------------------
+  #  >>> END: VOLUME FOR OLLAMA <<<
+  # ----------------------------------------------------
+
+# ----------------------------------------------------
+#  >>> START: NETWORK DEFINITION <<<
+# ----------------------------------------------------
+networks:
+  ai-gateway-net:
+    driver: bridge
+# ----------------------------------------------------
+#  >>> END: NETWORK DEFINITION <<<
+# ----------------------------------------------------

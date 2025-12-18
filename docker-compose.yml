@@ -1,11 +1,3 @@
-# Use this file to easily run the Trylon AI Gateway in a containerized environment.
-#
-# Usage:
-#   - Start the service in the background:  docker-compose up -d
-#   - View logs:                          docker-compose logs -f
-#   - Stop the service:                   docker-compose down
-#   - Rebuild and restart:                docker-compose up -d --build
-
 version: "3.8"
 
 services:
@@ -17,27 +9,25 @@ services:
     env_file:
       - .env
     
-    # ----------------------------------------------------
-    #  >>> START: CHANGE FOR SSL BYPASS <<<
-    # ----------------------------------------------------
-    # These variables instruct the underlying Python 'requests' library to skip SSL verification,
-    # resolving the "certificate verify failed" error often caused by corporate proxies or minimal base images.
-    environment:
-      # Set the Presidio model directly to guarantee it is loaded
+    environment: 
+      # Presidio model configuration
       - PRESIDIO_TRANSFORMERS_MODEL=dslim/bert-base-NER
-      # Also add the safety variables to bypass the expected SSL error later
-      - NER_MODEL_URL=dslim/bert-base-NER 
+      - NER_MODEL_URL=dslim/bert-base-NER
+      
+      # SSL bypass for corporate proxies
       - CURL_CA_BUNDLE=
       - REQUESTS_CA_BUNDLE=
       - PYTHONHTTPSVERIFY=0
       
-    # ----------------------------------------------------
-    #  >>> END: CHANGE FOR SSL BYPASS <<<
-    # ----------------------------------------------------
+      # HuggingFace configuration
+      - HF_HOME=/app/.cache/huggingface
+      - TRANSFORMERS_CACHE=/app/.cache/huggingface/transformers
+      - HF_DATASETS_CACHE=/app/.cache/huggingface/datasets
+      - HF_HUB_DISABLE_TELEMETRY=1
       
     volumes:
       - ./policies.yaml:/app/policies.yaml
-      - trylon_hf_cache:/root/.cache/huggingface
+      - trylon_hf_cache:/app/.cache/huggingface
       
     restart: unless-stopped
     
@@ -48,58 +38,42 @@ services:
       retries: 3
       start_period: 90s
       
-    # ----------------------------------------------------
-    #  >>> START: CHANGES FOR OLLAMA INTEGRATION <<<
-    # ----------------------------------------------------
     networks:
       - ai-gateway-net
-    # ----------------------------------------------------
-    #  >>> END: CHANGES FOR OLLAMA INTEGRATION <<<
-    # ----------------------------------------------------
 
-  # ----------------------------------------------------
-  #  >>> START: OLLAMA SERVICE ADDITION <<<
-  # ----------------------------------------------------
   ollama:
     image: ollama/ollama:latest
     container_name: ollama
-    # Ollama listens on 11434 by default
     ports:
       - "11434:11434"
     volumes:
-      # Persistent storage for downloaded models
       - ollama_models:/root/.ollama
     networks:
       - ai-gateway-net
     restart: unless-stopped
-    # Optional: Uncomment the deploy block if you have a GPU
+    
+    # ✅ GPU CONFIGURATION - UNCOMMENT THIS SECTION
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all  # Use all available GPUs
+              capabilities: [gpu]
+    
+    # ✅ Alternative: Use specific GPU (if you have multiple)
     # deploy:
     #   resources:
     #     reservations:
     #       devices:
     #         - driver: nvidia
-    #           count: all
+    #           device_ids: ['0']  # Use GPU 0 only
     #           capabilities: [gpu]
-  # ----------------------------------------------------
-  #  >>> END: OLLAMA SERVICE ADDITION <<<
-  # ----------------------------------------------------
 
 volumes:
   trylon_hf_cache:
-  # ----------------------------------------------------
-  #  >>> START: VOLUME FOR OLLAMA <<<
-  # ----------------------------------------------------
   ollama_models:
-  # ----------------------------------------------------
-  #  >>> END: VOLUME FOR OLLAMA <<<
-  # ----------------------------------------------------
 
-# ----------------------------------------------------
-#  >>> START: NETWORK DEFINITION <<<
-# ----------------------------------------------------
 networks:
   ai-gateway-net:
     driver: bridge
-# ----------------------------------------------------
-#  >>> END: NETWORK DEFINITION <<<
-# ----------------------------------------------------
